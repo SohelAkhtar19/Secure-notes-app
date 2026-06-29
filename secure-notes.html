@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VaultNote — Secure Notes</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --ink:       #0d0d0f;
+    --surface:   #f7f6f3;
+    --panel:     #ffffff;
+    --border:    #e2e0db;
+    --muted:     #9b9893;
+    --accent:    #2e5bff;
+    --accent-lt: #eef1ff;
+    --danger:    #e03e3e;
+    --success:   #1a9e5e;
+    --lock:      #7c3aed;
+    --lock-lt:   #f3f0ff;
+    --shadow:    0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+    --radius:    10px;
+    --font-body: 'Inter', sans-serif;
+    --font-serif:'Instrument Serif', serif;
+    --font-mono: 'DM Mono', monospace;
+    --transition: .18s ease;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--surface);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 58px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--font-serif);
+    font-size: 1.35rem;
+    letter-spacing: -.01em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .logo-icon {
+    width: 30px; height: 30px;
+    background: var(--lock);
+    border-radius: 7px;
+    display: grid; place-items: center;
+    color: #fff;
+    font-size: 14px;
+  }
+  .topbar-right { display: flex; gap: 10px; align-items: center; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px;
+    border: none; cursor: pointer;
+    border-radius: 7px;
+    font: 500 13px/1 var(--font-body);
+    transition: opacity var(--transition), background var(--transition), transform var(--transition);
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary   { background: var(--accent);  color: #fff; }
+  .btn-primary:hover { opacity: .88; }
+  .btn-ghost     { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface); color: var(--ink); }
+  .btn-danger    { background: var(--danger); color: #fff; }
+  .btn-danger:hover { opacity: .88; }
+  .btn-lock      { background: var(--lock-lt); color: var(--lock); border: 1px solid #d8d0f7; }
+  .btn-lock:hover { background: #e9e4ff; }
+
+  /* ── LAYOUT ── */
+  .app { display: flex; flex: 1; min-height: 0; height: calc(100vh - 58px); }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 280px; min-width: 240px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-head {
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sidebar-title {
+    font-size: 11px; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .search-wrap { position: relative; }
+  .search-wrap input {
+    width: 100%; padding: 7px 10px 7px 32px;
+    border: 1px solid var(--border); border-radius: 7px;
+    font: 13px var(--font-body); background: var(--surface); color: var(--ink);
+    outline: none;
+    transition: border-color var(--transition);
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-icon {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 13px; pointer-events: none;
+  }
+
+  .note-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .note-list::-webkit-scrollbar { width: 4px; }
+  .note-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .note-item {
+    padding: 11px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid transparent;
+    transition: background var(--transition), border-color var(--transition);
+    margin-bottom: 3px;
+    position: relative;
+  }
+  .note-item:hover { background: var(--surface); }
+  .note-item.active { background: var(--accent-lt); border-color: #c8d4ff; }
+  .note-item-title {
+    font: 500 13.5px/1.3 var(--font-body); color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding-right: 20px;
+  }
+  .note-item-preview {
+    font: 12px/1.4 var(--font-body); color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-top: 3px;
+  }
+  .note-item-date { font: 11px var(--font-mono); color: var(--muted); margin-top: 4px; }
+  .lock-badge {
+    position: absolute; right: 10px; top: 11px;
+    font-size: 12px; color: var(--lock);
+  }
+
+  .empty-list {
+    text-align: center; padding: 40px 20px;
+    color: var(--muted); font-size: 13px; line-height: 1.6;
+  }
+  .empty-list span { font-size: 28px; display: block; margin-bottom: 8px; }
+
+  /* ── EDITOR ── */
+  .editor-area {
+    flex: 1; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .editor-toolbar {
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex; align-items: center; gap: 8px;
+    flex-wrap: wrap;
+  }
+  .editor-toolbar .spacer { flex: 1; }
+
+  .note-title-input {
+    width: 100%;
+    padding: 22px 24px 0;
+    font: 600 22px/1.2 var(--font-serif); color: var(--ink);
+    border: none; outline: none; background: transparent;
+    letter-spacing: -.02em;
+  }
+  .note-title-input::placeholder { color: var(--muted); }
+
+  .note-body-input {
+    flex: 1; resize: none;
+    padding: 14px 24px 24px;
+    font: 15px/1.7 var(--font-body); color: var(--ink);
+    border: none; outline: none; background: transparent;
+    min-height: 0;
+  }
+  .note-body-input::placeholder { color: #c5c2bc; }
+
+  .char-count {
+    text-align: right; padding: 6px 24px;
+    font: 11px var(--font-mono); color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── WELCOME / LOCKED SCREENS ── */
+  .center-screen {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 12px; color: var(--muted); text-align: center;
+    padding: 40px;
+  }
+  .center-screen .big-icon { font-size: 48px; }
+  .center-screen h2 { font: 400 20px var(--font-serif); color: var(--ink); }
+  .center-screen p { font-size: 13px; line-height: 1.6; max-width: 300px; }
+
+  /* ── MODALS ── */
+  .overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(13,13,15,.45);
+    backdrop-filter: blur(3px);
+    z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border-radius: 14px;
+    box-shadow: 0 8px 40px rgba(0,0,0,.2);
+    padding: 28px 28px 24px;
+    width: 380px; max-width: 94vw;
+    animation: pop .2s ease;
+  }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .modal h3 {
+    font: 600 16px var(--font-body);
+    margin-bottom: 6px;
+  }
+  .modal p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 18px; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+  .field label { font: 500 12px var(--font-body); color: var(--muted); }
+  .field input {
+    padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: 7px;
+    font: 14px var(--font-body); color: var(--ink);
+    background: var(--surface); outline: none;
+    transition: border-color var(--transition);
+  }
+  .field input:focus { border-color: var(--accent); }
+
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+
+  /* ── TOAST ── */
+  .toast-wrap {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    z-index: 999; display: flex; flex-direction: column; gap: 8px; align-items: center;
+  }
+  .toast {
+    background: var(--ink); color: #fff;
+    padding: 9px 18px; border-radius: 30px;
+    font: 13px var(--font-body);
+    box-shadow: 0 4px 16px rgba(0,0,0,.25);
+    animation: fadeup .25s ease;
+    pointer-events: none;
+  }
+  .toast.success { background: var(--success); }
+  .toast.error   { background: var(--danger); }
+  @keyframes fadeup { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── SECURITY INDICATOR ── */
+  .security-bar {
+    background: var(--lock-lt);
+    border-top: 1px solid #d8d0f7;
+    padding: 6px 24px;
+    font: 11px var(--font-mono); color: var(--lock);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  /* ── PASSWORD STRENGTH ── */
+  .strength-wrap { display: flex; gap: 4px; margin-top: 6px; }
+  .strength-bar { height: 3px; flex: 1; border-radius: 2px; background: var(--border); transition: background .3s; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 640px) {
+    .sidebar { width: 100%; position: absolute; top: 58px; bottom: 0; z-index: 50; transform: translateX(-100%); transition: transform .25s; }
+    .sidebar.open { transform: translateX(0); }
+    .editor-area { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <a class="logo" href="#">
+    <div class="logo-icon">🔐</div>
+    VaultNote
+  </a>
+  <div class="topbar-right">
+    <button class="btn btn-ghost" onclick="exportAll()" title="Export notes as JSON">⬇ Export</button>
+    <button class="btn btn-ghost" onclick="triggerImport()" title="Import notes from JSON">⬆ Import</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importAll(event)" />
+    <button class="btn btn-primary" onclick="newNote()">+ New note</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <div class="sidebar-title">My Notes</div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search notes…" oninput="renderList()" />
+      </div>
+    </div>
+    <div class="note-list" id="noteList"></div>
+  </aside>
+
+  <!-- EDITOR -->
+  <main class="editor-area" id="editorArea">
+    <div class="center-screen" id="welcome">
+      <div class="big-icon">📝</div>
+      <h2>Your private space</h2>
+      <p>Create a note to get started. Lock it with a password to encrypt it — only you can read it.</p>
+      <button class="btn btn-primary" onclick="newNote()" style="margin-top:8px">+ Create first note</button>
+    </div>
+  </main>
+</div>
+
+<!-- LOCK NOTE MODAL -->
+<div class="overlay" id="lockModal">
+  <div class="modal">
+    <h3>🔐 Lock this note</h3>
+    <p>Set a password to encrypt the note's content. You'll need it to view or edit later.</p>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="lockPass" placeholder="Choose a strong password" oninput="checkStrength()" autocomplete="new-password" />
+      <div class="strength-wrap" id="strengthBars">
+        <div class="strength-bar" id="sb1"></div>
+        <div class="strength-bar" id="sb2"></div>
+        <div class="strength-bar" id="sb3"></div>
+        <div class="strength-bar" id="sb4"></div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Confirm password</label>
+      <input type="password" id="lockPassConfirm" placeholder="Repeat password" autocomplete="new-password" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('lockModal')">Cancel</button>
+      <button class="btn btn-lock" onclick="lockNote()">Lock note</button>
+    </div>
+  </div>
+</div>
+
+<!-- UNLOCK NOTE MODAL -->
+<div class="overlay" id="unlockModal">
+  <div class="modal">
+    <h3>🔓 Unlock note</h3>
+    <p>Enter the password you used to lock this note.</p>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="unlockPass" placeholder="Enter password" autocomplete="current-password"
+             onkeydown="if(event.key==='Enter') unlockNote()" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('unlockModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="unlockNote()">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div class="overlay" id="deleteModal">
+  <div class="modal">
+    <h3>Delete note?</h3>
+    <p>This action is permanent. The note and its encrypted content will be gone forever.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('deleteModal')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDelete()">Delete forever</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+/* ════════════════════════════════════════
+   STATE
+════════════════════════════════════════ */
+let notes = JSON.parse(localStorage.getItem('vaultnote_v1') || '[]');
+let activeId = null;
+let saveTimer = null;
+
+/* ════════════════════════════════════════
+   CRYPTO (AES-GCM via Web Crypto API)
+════════════════════════════════════════ */
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+async function encrypt(plaintext, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv   = crypto.getRandomValues(new Uint8Array(12));
+  const key  = await deriveKey(password, salt);
+  const enc  = new TextEncoder();
+  const ct   = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext));
+  // pack: salt(16) + iv(12) + ciphertext
+  const buf  = new Uint8Array(16 + 12 + ct.byteLength);
+  buf.set(salt, 0); buf.set(iv, 16); buf.set(new Uint8Array(ct), 28);
+  return btoa(String.fromCharCode(...buf));
+}
+
+async function decrypt(b64, password) {
+  const buf  = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const salt = buf.slice(0, 16);
+  const iv   = buf.slice(16, 28);
+  const ct   = buf.slice(28);
+  const key  = await deriveKey(password, salt);
+  const pt   = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+  return new TextDecoder().decode(pt);
+}
+
+/* ════════════════════════════════════════
+   PERSISTENCE
+════════════════════════════════════════ */
+function save() { localStorage.setItem('vaultnote_v1', JSON.stringify(notes)); }
+function getNoteById(id) { return notes.find(n => n.id === id); }
+
+/* ════════════════════════════════════════
+   LIST RENDER
+════════════════════════════════════════ */
+function renderList() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const list = document.getElementById('noteList');
+  const filtered = notes.filter(n =>
+    n.title.toLowerCase().includes(q) || (!n.locked && n.body.toLowerCase().includes(q))
+  ).sort((a, b) => b.updated - a.updated);
+
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-list"><span>🗒️</span>${q ? 'No notes match your search.' : 'No notes yet. Create your first one!'}</div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(n => `
+    <div class="note-item${n.id === activeId ? ' active' : ''}" onclick="selectNote('${n.id}')">
+      ${n.locked ? `<span class="lock-badge">🔒</span>` : ''}
+      <div class="note-item-title">${escHtml(n.title || 'Untitled')}</div>
+      <div class="note-item-preview">${n.locked ? '••• encrypted •••' : escHtml(n.body.slice(0,60) || 'Empty note')}</div>
+      <div class="note-item-date">${fmtDate(n.updated)}</div>
+    </div>
+  `).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmtDate(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const diff = now - d;
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return Math.floor(diff/60000) + 'm ago';
+  if (diff < 86400000) return Math.floor(diff/3600000) + 'h ago';
+  return d.toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+}
+
+/* ════════════════════════════════════════
+   EDITOR RENDER
+════════════════════════════════════════ */
+function renderEditor(note, unlockedBody = null) {
+  const area = document.getElementById('editorArea');
+  const isLocked = note.locked && unlockedBody === null;
+
+  if (isLocked) {
+    area.innerHTML = `
+      <div class="editor-toolbar">
+        <span style="font:500 14px var(--font-body);">${escHtml(note.title || 'Untitled')}</span>
+        <span class="spacer"></span>
+        <button class="btn btn-lock" onclick="openUnlock()">🔓 Unlock</button>
+        <button class="btn btn-ghost" onclick="openDelete()">🗑 Delete</button>
+      </div>
+      <div class="center-screen">
+        <div class="big-icon">🔒</div>
+        <h2>Note is locked</h2>
+        <p>This note is encrypted. Enter your password to view or edit the content.</p>
+        <button class="btn btn-lock" style="margin-top:8px" onclick="openUnlock()">Unlock note</button>
+      </div>
+      <div class="security-bar">🛡 AES-256-GCM encrypted · PBKDF2 · 200 000 iterations</div>
+    `;
+    return;
+  }
+
+  const body = unlockedBody !== null ? unlockedBody : note.body;
+  area.innerHTML = `
+    <div class="editor-toolbar">
+      ${note.locked
+        ? `<button class="btn btn-lock" onclick="relockNote()">🔒 Re-lock</button>`
+        : `<button class="btn btn-lock" onclick="openLock()">🔐 Lock note</button>`
+      }
+      <span class="spacer"></span>
+      <button class="btn btn-ghost" onclick="openDelete()">🗑 Delete</button>
+    </div>
+    <textarea class="note-title-input" id="noteTitleInput" placeholder="Note title…" rows="1"
+              oninput="autoTitle()" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('noteBodyInput').focus()}"
+    >${escHtml(note.title)}</textarea>
+    <textarea class="note-body-input" id="noteBodyInput" placeholder="Start writing…"
+              oninput="autosave()"
+    >${escHtml(body)}</textarea>
+    <div class="char-count" id="charCount">${body.length} chars</div>
+    ${note.locked ? `<div class="security-bar">🛡 AES-256-GCM · unlocked session — changes saved encrypted</div>` : ''}
+  `;
+  document.getElementById('noteBodyInput').addEventListener('input', () => {
+    document.getElementById('charCount').textContent = document.getElementById('noteBodyInput').value.length + ' chars';
+  });
+  // store unlocked body temporarily
+  if (unlockedBody !== null) area.dataset.unlocked = unlockedBody;
+  if (unlockedBody !== null) area.dataset.unlockedNote = note.id;
+}
+
+/* ════════════════════════════════════════
+   NOTE ACTIONS
+════════════════════════════════════════ */
+function newNote() {
+  const n = { id: uid(), title: '', body: '', locked: false, encrypted: null, updated: Date.now() };
+  notes.unshift(n);
+  save();
+  selectNote(n.id);
+}
+
+function selectNote(id) {
+  if (activeId === id) return;
+  flushSave();
+  activeId = id;
+  renderList();
+  const n = getNoteById(id);
+  if (n.locked) {
+    renderEditor(n);
+  } else {
+    renderEditor(n);
+  }
+}
+
+function autoTitle() {
+  flushSave(); // clear old timer
+  const n = getNoteById(activeId);
+  if (!n) return;
+  n.title = document.getElementById('noteTitleInput').value;
+  n.updated = Date.now();
+  save();
+  renderList();
+  // restart
+  clearTimeout(saveTimer);
+}
+
+function autosave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 800);
+  // update char count
+  const bodyEl = document.getElementById('noteBodyInput');
+  if (bodyEl) document.getElementById('charCount').textContent = bodyEl.value.length + ' chars';
+}
+
+function flushSave() {
+  clearTimeout(saveTimer);
+  const n = getNoteById(activeId);
+  if (!n) return;
+  const titleEl = document.getElementById('noteTitleInput');
+  const bodyEl  = document.getElementById('noteBodyInput');
+  if (!titleEl || !bodyEl) return;
+  n.title   = titleEl.value;
+  n.updated = Date.now();
+  if (n.locked) {
+    // re-encrypt on the fly (async, stored after)
+    const area = document.getElementById('editorArea');
+    const pass = area.dataset.lockPass;
+    if (pass) {
+      const body = bodyEl.value;
+      encrypt(body, pass).then(enc => {
+        n.encrypted = enc;
+        save();
+        renderList();
+      });
+    }
+  } else {
+    n.body = bodyEl.value;
+    save();
+    renderList();
+  }
+}
+
+/* ── LOCK / UNLOCK ── */
+function openLock() {
+  document.getElementById('lockPass').value = '';
+  document.getElementById('lockPassConfirm').value = '';
+  resetStrength();
+  openModal('lockModal');
+  setTimeout(() => document.getElementById('lockPass').focus(), 100);
+}
+
+async function lockNote() {
+  const p1 = document.getElementById('lockPass').value;
+  const p2 = document.getElementById('lockPassConfirm').value;
+  if (!p1) { toast('Enter a password', 'error'); return; }
+  if (p1 !== p2) { toast('Passwords do not match', 'error'); return; }
+
+  const n = getNoteById(activeId);
+  flushSave();
+  const body = n.body;
+
+  try {
+    const enc = await encrypt(body, p1);
+    n.locked    = true;
+    n.encrypted = enc;
+    n.body      = '';
+    n.updated   = Date.now();
+    save();
+    closeModal('lockModal');
+    toast('Note locked 🔒', 'success');
+    renderList();
+    renderEditor(n);
+  } catch(e) { toast('Encryption failed', 'error'); }
+}
+
+function openUnlock() {
+  document.getElementById('unlockPass').value = '';
+  openModal('unlockModal');
+  setTimeout(() => document.getElementById('unlockPass').focus(), 100);
+}
+
+async function unlockNote() {
+  const pass = document.getElementById('unlockPass').value;
+  if (!pass) { toast('Enter your password', 'error'); return; }
+  const n = getNoteById(activeId);
+  try {
+    const plain = await decrypt(n.encrypted, pass);
+    closeModal('unlockModal');
+    toast('Unlocked ✓', 'success');
+    renderEditor(n, plain);
+    // store pass so autosave can re-encrypt
+    document.getElementById('editorArea').dataset.lockPass = pass;
+  } catch(e) {
+    toast('Wrong password', 'error');
+    document.getElementById('unlockPass').select();
+  }
+}
+
+function relockNote() {
+  flushSave();
+  closeModal('unlockModal');
+  const area = document.getElementById('editorArea');
+  delete area.dataset.lockPass;
+  const n = getNoteById(activeId);
+  renderEditor(n);
+  toast('Note re-locked 🔒');
+}
+
+/* ── DELETE ── */
+function openDelete() { openModal('deleteModal'); }
+function confirmDelete() {
+  notes = notes.filter(n => n.id !== activeId);
+  save();
+  activeId = null;
+  closeModal('deleteModal');
+  renderList();
+  document.getElementById('editorArea').innerHTML = `
+    <div class="center-screen">
+      <div class="big-icon">🗑️</div>
+      <h2>Note deleted</h2>
+      <p>Select another note or create a new one.</p>
+    </div>
+  `;
+  toast('Note deleted');
+}
+
+/* ── EXPORT / IMPORT ── */
+function exportAll() {
+  const data = JSON.stringify({ version: 1, notes }, null, 2);
+  const a = document.createElement('a');
+  a.href = 'data:application/json,' + encodeURIComponent(data);
+  a.download = `vaultnote-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  toast('Backup downloaded ✓', 'success');
+}
+function triggerImport() { document.getElementById('importFile').click(); }
+function importAll(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (!d.notes || !Array.isArray(d.notes)) throw new Error();
+      notes = [...d.notes, ...notes.filter(n => !d.notes.find(i => i.id === n.id))];
+      save(); renderList();
+      toast(`Imported ${d.notes.length} note(s) ✓`, 'success');
+    } catch { toast('Invalid backup file', 'error'); }
+  };
+  r.readAsText(file);
+  e.target.value = '';
+}
+
+/* ── PASSWORD STRENGTH ── */
+function checkStrength() {
+  const p = document.getElementById('lockPass').value;
+  let score = 0;
+  if (p.length >= 8) score++;
+  if (/[A-Z]/.test(p) && /[a-z]/.test(p)) score++;
+  if (/\d/.test(p)) score++;
+  if (/[^A-Za-z0-9]/.test(p)) score++;
+  const colors = ['#e03e3e','#f59e0b','#3b82f6','#1a9e5e'];
+  [1,2,3,4].forEach(i => {
+    document.getElementById('sb'+i).style.background = i <= score ? colors[score-1] : 'var(--border)';
+  });
+}
+function resetStrength() {
+  [1,2,3,4].forEach(i => document.getElementById('sb'+i).style.background = 'var(--border)');
+}
+
+/* ── UTILS ── */
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function toast(msg, type = '') {
+  const w = document.getElementById('toastWrap');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  w.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+/* close modals on backdrop click */
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) closeModal(o.id); });
+});
+
+/* ── INIT ── */
+renderList();
+</script>
+</body>
+</html>
